@@ -1,0 +1,14 @@
+com/shenzhen/footprint/repository/UserRepository.class
+com/shenzhen/footprint/service/FootprintService.class
+com/shenzhen/footprint/repository/FootprintRepository.class
+com/shenzhen/footprint/dto/RegisterRequest.class
+com/shenzhen/footprint/FootprintApplication.class
+com/shenzhen/footprint/config/CorsConfig.class
+com/shenzhen/footprint/entity/User.class
+com/shenzhen/footprint/entity/Footprint.class
+com/shenzhen/footprint/dto/LoginRequest.class
+com/shenzhen/footprint/dto/LoginResponse.class
+com/shenzhen/footprint/controller/UserController.class
+com/shenzhen/footprint/controller/FootprintController.class
+com/shenzhen/footprint/service/UserService.class
+com/shenzhen/footprint/dto/UserDTO.class

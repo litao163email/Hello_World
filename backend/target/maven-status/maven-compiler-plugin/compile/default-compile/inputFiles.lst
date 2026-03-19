@@ -1,0 +1,14 @@
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/entity/User.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/FootprintApplication.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/entity/Footprint.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/dto/LoginResponse.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/repository/FootprintRepository.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/repository/UserRepository.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/config/CorsConfig.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/controller/UserController.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/dto/RegisterRequest.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/service/UserService.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/dto/UserDTO.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/service/FootprintService.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/dto/LoginRequest.java
+/Users/litao/Downloads/20260319100122/backend/src/main/java/com/shenzhen/footprint/controller/FootprintController.java
