@@ -113,6 +113,103 @@
             <span>👆 点击地图添加路径点（至少2个）</span>
           </div>
           
+          <!-- 筛选工具栏 -->
+          <div class="filter-toolbar">
+            <div class="filter-header" @click="showFilters = !showFilters">
+              <span class="filter-title">
+                <i class="fas fa-filter"></i> 筛选
+                <span v-if="activeFilterCount > 0" class="filter-badge">{{ activeFilterCount }}</span>
+              </span>
+              <i :class="['fas', showFilters ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
+            </div>
+            
+            <div v-if="showFilters" class="filter-content">
+              <!-- 评分筛选 -->
+              <div class="filter-group">
+                <label>最低评分</label>
+                <div class="star-filter">
+                  <span 
+                    v-for="i in 5" 
+                    :key="i" 
+                    class="star-btn" 
+                    :class="{ active: i <= filters.minRating, readonly: i > filters.minRating }"
+                    @click="setMinRating(i)"
+                  >★</span>
+                  <button v-if="filters.minRating > 0" @click="filters.minRating = 0" class="clear-filter">清除</button>
+                </div>
+              </div>
+              
+              <!-- 时间筛选 -->
+              <div class="filter-group">
+                <label>时间范围</label>
+                <select v-model="filters.timeRange" @change="applyFilters" class="filter-select">
+                  <option value="all">全部时间</option>
+                  <option value="week">最近一周</option>
+                  <option value="month">最近一个月</option>
+                  <option value="quarter">最近三个月</option>
+                  <option value="year">最近一年</option>
+                </select>
+              </div>
+              
+              <!-- 距离筛选 -->
+              <div class="filter-group">
+                <label>
+                  <i class="fas fa-location-arrow"></i> 距离筛选
+                  <span v-if="filters.centerLat" class="center-hint">已选中心点</span>
+                </label>
+                <div class="distance-filter">
+                  <button 
+                    @click="toggleDistanceFilter" 
+                    :class="['distance-btn', { active: filters.distance > 0 }]"
+                  >
+                    <i class="fas fa-crosshairs"></i> {{ filters.distance > 0 ? `${filters.distance}km` : '选择中心点' }}
+                  </button>
+                  <div v-if="filters.distance > 0" class="distance-slider">
+                    <input 
+                      type="range" 
+                      v-model.number="filters.distance" 
+                      min="1" 
+                      max="50" 
+                      @change="applyFilters"
+                    />
+                    <span>{{ filters.distance }}km</span>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- 用户筛选 -->
+              <div class="filter-group" v-if="uniqueUsers.length > 0">
+                <label>用户筛选</label>
+                <div class="user-filter">
+                  <div class="user-avatars">
+                    <img 
+                      v-for="user in uniqueUsers.slice(0, 8)" 
+                      :key="user.id"
+                      :src="user.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'"
+                      :class="['user-avatar-filter', { active: filters.userId === user.id }]"
+                      :title="user.nickname || user.username"
+                      @click="toggleUserFilter(user.id)"
+                    />
+                    <button 
+                      v-if="filters.userId" 
+                      @click="filters.userId = null; applyFilters()"
+                      class="clear-filter"
+                    >清除</button>
+                  </div>
+                  <span v-if="filters.userId" class="selected-user">
+                    查看 {{ getUserName(filters.userId) }} 的足迹
+                  </span>
+                </div>
+              </div>
+              
+              <div class="filter-actions">
+                <button @click="clearAllFilters" class="btn btn-secondary btn-sm">
+                  <i class="fas fa-times"></i> 清除全部
+                </button>
+              </div>
+            </div>
+          </div>
+          
 
         </div>
 
@@ -440,18 +537,112 @@ const pathPoints = ref([])
 const pathMarkers = ref([])
 const pathLine = ref(null)
 
+// 筛选功能
+const showFilters = ref(false)
+const filters = ref({
+  minRating: 0,
+  timeRange: 'all',
+  distance: 0,
+  centerLat: null,
+  centerLng: null,
+  userId: null
+})
+
 // 提示信息
 const toast = ref({ show: false, message: '', type: 'success' })
 
 // 计算属性
 const totalFootprints = computed(() => footprints.value.length)
 
+// 获取所有有足迹的唯一用户列表
+const uniqueUsers = computed(() => {
+  const userMap = new Map()
+  footprints.value.forEach(fp => {
+    if (!userMap.has(fp.userId)) {
+      userMap.set(fp.userId, {
+        id: fp.userId,
+        username: fp.username,
+        nickname: fp.nickname,
+        avatar: fp.avatar
+      })
+    }
+  })
+  return Array.from(userMap.values())
+})
+
+// 活跃筛选条件数量
+const activeFilterCount = computed(() => {
+  let count = 0
+  if (filters.value.minRating > 0) count++
+  if (filters.value.timeRange !== 'all') count++
+  if (filters.value.distance > 0) count++
+  if (filters.value.userId) count++
+  return count
+})
+
 const displayFootprints = computed(() => {
   if (viewMode.value === 'mine') {
-    return myFootprints.value
+    return filterFootprints(myFootprints.value)
   }
-  return footprints.value
+  return filterFootprints(footprints.value)
 })
+
+// 筛选足迹
+const filterFootprints = (data) => {
+  return data.filter(fp => {
+    // 评分筛选
+    if (filters.value.minRating > 0 && fp.rating < filters.value.minRating) {
+      return false
+    }
+    
+    // 时间筛选
+    if (filters.value.timeRange !== 'all') {
+      const fpDate = new Date(fp.date)
+      const now = new Date()
+      const diffTime = now - fpDate
+      const diffDays = diffTime / (1000 * 60 * 60 * 24)
+      
+      if (filters.value.timeRange === 'week' && diffDays > 7) return false
+      if (filters.value.timeRange === 'month' && diffDays > 30) return false
+      if (filters.value.timeRange === 'quarter' && diffDays > 90) return false
+      if (filters.value.timeRange === 'year' && diffDays > 365) return false
+    }
+    
+    // 距离筛选
+    if (filters.value.distance > 0 && filters.value.centerLat && fp.lat && fp.lng) {
+      const distance = getDistance(
+        filters.value.centerLat, filters.value.centerLng,
+        fp.lat, fp.lng
+      )
+      if (distance > filters.value.distance) return false
+    }
+    
+    // 用户筛选
+    if (filters.value.userId && fp.userId !== filters.value.userId) {
+      return false
+    }
+    
+    return true
+  })
+}
+
+// 计算两点之间的距离（公里）
+const getDistance = (lat1, lon1, lat2, lon2) => {
+  const R = 6371 // 地球半径（公里）
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon/2) * Math.sin(dLon/2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))
+  return R * c
+}
+
+// 获取用户名
+const getUserName = (userId) => {
+  const user = uniqueUsers.value.find(u => u.id === userId)
+  return user?.nickname || user?.username || '未知用户'
+}
 
 // API
 import axios from 'axios'
@@ -1037,6 +1228,56 @@ const clearPath = () => {
 const exitPathMode = () => {
   isPathMode.value = false
   clearPath()
+}
+
+// 筛选功能方法
+const setMinRating = (rating) => {
+  filters.value.minRating = filters.value.minRating === rating ? 0 : rating
+  applyFilters()
+}
+
+const toggleDistanceFilter = () => {
+  if (filters.value.distance === 0) {
+    // 选择地图中心点作为筛选中心
+    const center = map.value.getCenter()
+    filters.value.centerLat = center.lat
+    filters.value.centerLng = center.lng
+    filters.value.distance = 10 // 默认10km
+  } else {
+    // 清除距离筛选
+    filters.value.distance = 0
+    filters.value.centerLat = null
+    filters.value.centerLng = null
+  }
+  applyFilters()
+}
+
+const toggleUserFilter = (userId) => {
+  filters.value.userId = filters.value.userId === userId ? null : userId
+  applyFilters()
+}
+
+const applyFilters = () => {
+  // 筛选会自动通过 computed 属性 displayFootprints 处理
+  // 重新添加标记到地图
+  nextTick(() => {
+    if (map.value) {
+      addMarkersToMap()
+    }
+  })
+}
+
+const clearAllFilters = () => {
+  filters.value = {
+    minRating: 0,
+    timeRange: 'all',
+    distance: 0,
+    centerLat: null,
+    centerLng: null,
+    userId: null
+  }
+  applyFilters()
+  showToast('已清除所有筛选条件', 'success')
 }
 
 // 查看他人主页
@@ -1691,6 +1932,224 @@ body {
   height: 1px;
   background: #e5e7eb;
   margin: 4px 0;
+}
+
+/* 筛选工具栏 */
+.filter-toolbar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 100;
+  min-width: 320px;
+  max-width: 90%;
+}
+
+.filter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.filter-title {
+  font-weight: 600;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-badge {
+  background: var(--primary);
+  color: white;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: normal;
+}
+
+.filter-content {
+  padding: 16px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.filter-group {
+  margin-bottom: 16px;
+}
+
+.filter-group:last-child {
+  margin-bottom: 0;
+}
+
+.filter-group label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.center-hint {
+  font-size: 11px;
+  color: var(--success);
+  font-weight: normal;
+}
+
+.star-filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.star-filter .star-btn {
+  font-size: 20px;
+  color: #e5e7eb;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.star-filter .star-btn.active {
+  color: #fbbf24;
+}
+
+.star-filter .star-btn.readonly:hover {
+  color: #fbbfbf;
+}
+
+.star-filter .clear-filter {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--text-light);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.star-filter .clear-filter:hover {
+  color: var(--danger);
+}
+
+.filter-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #e5e7eb;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.filter-select:focus {
+  border-color: var(--primary);
+}
+
+.distance-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.distance-btn {
+  padding: 10px 16px;
+  border: 2px solid #e5e7eb;
+  border-radius: var(--radius-sm);
+  background: white;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.distance-btn:hover {
+  border-color: var(--primary);
+}
+
+.distance-btn.active {
+  border-color: var(--success);
+  background: #ecfdf5;
+  color: var(--success);
+}
+
+.distance-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.distance-slider input[type="range"] {
+  flex: 1;
+  height: 4px;
+  -webkit-appearance: none;
+  background: #e5e7eb;
+  border-radius: 2px;
+  outline: none;
+}
+
+.distance-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  background: var(--success);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.distance-slider span {
+  font-size: 13px;
+  color: var(--text-light);
+  min-width: 40px;
+}
+
+.user-filter .user-avatars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.user-avatar-filter {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 3px solid transparent;
+  transition: all 0.2s;
+  object-fit: cover;
+}
+
+.user-avatar-filter:hover {
+  transform: scale(1.1);
+}
+
+.user-avatar-filter.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.3);
+}
+
+.selected-user {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--primary);
+}
+
+.filter-actions {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f3f4f6;
 }
 
 /* 路径工具栏 */
