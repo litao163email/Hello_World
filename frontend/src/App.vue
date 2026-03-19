@@ -2322,12 +2322,9 @@ body {
 .clear-btn:hover {
   text-decoration: underline;
 }
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
-.filter-badge {
+/* 地图标记 */
+.path-marker, .footprint-marker {
   background: var(--primary);
   color: white;
   font-size: 11px;
