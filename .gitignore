@@ -1,0 +1,13 @@
+# macOS 系统文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V8
+.Trashes
+
+# 编辑器
+.vscode/
+.idea/
+
+# 日志
+*.log
