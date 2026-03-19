@@ -60,6 +60,15 @@ public class UserController {
         return ResponseEntity.ok(userInfo);
     }
     
+    @GetMapping("/users/id/{id}")
+    public ResponseEntity<UserDTO> getUserById(@PathVariable Long id) {
+        UserDTO userInfo = userService.getUserInfo(id);
+        if (userInfo == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(userInfo);
+    }
+    
     @PutMapping("/profile")
     public ResponseEntity<UserDTO> updateProfile(
             HttpServletRequest request,

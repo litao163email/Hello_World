@@ -7,63 +7,8 @@
       <div class="bg-orb bg-orb-3"></div>
     </div>
     
-    <!-- 未登录状态：显示登录/注册页面 -->
-    <div v-if="!currentUser" class="auth-container">
-      <div class="auth-card">
-        <div class="auth-header">
-          <span class="logo-icon">📍</span>
-          <h1>深圳地图足迹</h1>
-          <p>记录你在深圳的每一个精彩瞬间</p>
-        </div>
-        
-        <!-- 登录表单 -->
-        <div v-if="authMode === 'login'" class="auth-form">
-          <h2>欢迎回来</h2>
-          <form @submit.prevent="handleLogin">
-            <div class="form-group">
-              <label>用户名</label>
-              <input v-model="loginForm.username" type="text" placeholder="请输入用户名" required />
-            </div>
-            <div class="form-group">
-              <label>密码</label>
-              <input v-model="loginForm.password" type="password" placeholder="请输入密码" required />
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">登录</button>
-          </form>
-          <p class="auth-switch">
-            还没有账号？<a @click="authMode = 'register'" href="#">立即注册</a>
-          </p>
-        </div>
-        
-        <!-- 注册表单 -->
-        <div v-else class="auth-form">
-          <h2>创建账号</h2>
-          <form @submit.prevent="handleRegister">
-            <div class="form-group">
-              <label>用户名</label>
-              <input v-model="registerForm.username" type="text" placeholder="请输入用户名" required />
-            </div>
-            <div class="form-group">
-              <label>昵称</label>
-              <input v-model="registerForm.nickname" type="text" placeholder="请输入昵称" required />
-            </div>
-            <div class="form-group">
-              <label>密码</label>
-              <input v-model="registerForm.password" type="password" placeholder="请输入密码" required />
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">注册</button>
-          </form>
-          <p class="auth-switch">
-            已有账号？<a @click="authMode = 'login'" href="#">立即登录</a>
-          </p>
-        </div>
-        
-        <p v-if="authError" class="auth-error">{{ authError }}</p>
-      </div>
-    </div>
-    
-    <!-- 已登录状态：显示主应用 -->
-    <div v-else class="main-app">
+    <!-- 主应用界面（始终显示地图） -->
+    <div class="main-app">
       <header class="app-header">
         <div class="header-content">
           <div class="logo">
@@ -92,7 +37,35 @@
           </div>
           
           <div class="header-right">
-            <div class="user-menu" @click="showUserMenu = !showUserMenu">
+            <!-- 路径规划模式控制 -->
+            <div v-if="isPathMode && viewMode === 'mine'" class="path-mode-controls">
+              <span class="path-info">已选择 {{ pathPoints.length }} 个点</span>
+              <button @click="confirmPath" :disabled="pathPoints.length < 2" class="btn btn-primary btn-sm">
+                <i class="fas fa-check"></i> 确认
+              </button>
+              <button @click="clearPath" class="btn btn-secondary btn-sm">
+                <i class="fas fa-trash-alt"></i> 清除
+              </button>
+            </div>
+            <!-- 路径规划按钮 -->
+            <button v-if="!isPathMode && viewMode === 'mine'" @click="togglePathMode" class="btn btn-path">
+              <i class="fas fa-route"></i> 路径规划
+            </button>
+            <!-- 地图样式选择器 -->
+            <div class="map-style-selector">
+              <select v-model="mapStyle" @change="changeMapStyle" class="style-select-inline">
+                <option value="offline">📱 离线地图</option>
+                <option value="gaode">🗺️ 高德地图</option>
+                <option value="satellite">🛰️ 卫星地图</option>
+                <option value="osm">🌐 OSM</option>
+              </select>
+            </div>
+            <!-- 未登录时显示登录按钮 -->
+            <button v-if="!currentUser" @click="showAuthPanel = true" class="btn btn-primary">
+              登录 / 注册
+            </button>
+            <!-- 已登录时显示用户菜单 -->
+            <div v-else class="user-menu" @click="showUserMenu = !showUserMenu">
               <img :src="currentUser.avatar" class="user-avatar" />
               <span class="user-name">{{ currentUser.nickname }}</span>
               <i class="fas fa-chevron-down"></i>
@@ -133,46 +106,14 @@
             <button @click="resetView" title="复位" class="tool-btn">
               <i class="fas fa-compress-arrows-alt"></i>
             </button>
-            <div class="tool-divider"></div>
-            <select v-model="mapStyle" @change="changeMapStyle" class="style-select">
-              <option value="offline">📱 离线地图</option>
-              <option value="gaode">🗺️ 高德地图</option>
-              <option value="satellite">🛰️ 卫星地图</option>
-              <option value="osm">🌐 OpenStreetMap</option>
-            </select>
           </div>
           
-          <!-- 路径规划模式 -->
-          <div v-if="isPathMode" class="path-toolbar">
-            <div class="path-header">
-              <span class="path-title">🛣️ 路径规划模式</span>
-              <span class="path-count">{{ pathPoints.length }} 个点</span>
-            </div>
-            <div class="path-actions">
-              <button @click="confirmPath" :disabled="pathPoints.length < 2" class="btn btn-primary">
-                <i class="fas fa-check"></i> 确认路径
-              </button>
-              <button @click="clearPath" class="btn btn-secondary">
-                <i class="fas fa-trash-alt"></i> 清除
-              </button>
-              <button @click="exitPathMode" class="btn btn-danger">
-                <i class="fas fa-times"></i> 退出
-              </button>
-            </div>
-            <div v-if="pathPoints.length > 0" class="path-preview">
-              <div v-for="(point, index) in pathPoints" :key="index" class="path-point">
-                <span class="point-num">{{ index + 1 }}</span>
-                <span class="point-coord">{{ point.lat.toFixed(4) }}, {{ point.lng.toFixed(4) }}</span>
-              </div>
-            </div>
+          <!-- 路径规划模式提示 -->
+          <div v-if="isPathMode && viewMode === 'mine'" class="path-hint">
+            <span>👆 点击地图添加路径点（至少2个）</span>
           </div>
           
-          <!-- 正常模式工具栏 -->
-          <div v-else class="normal-toolbar">
-            <button @click="togglePathMode" class="btn btn-path">
-              <i class="fas fa-route"></i> 路径规划
-            </button>
-          </div>
+
         </div>
 
         <aside class="sidebar">
@@ -231,6 +172,63 @@
           </div>
         </aside>
       </main>
+
+      <!-- 登录/注册面板弹窗 -->
+      <div v-if="showAuthPanel" class="modal-overlay" @click.self="showAuthPanel = false">
+        <div class="auth-modal">
+          <button @click="showAuthPanel = false" class="close-btn auth-close">&times;</button>
+          
+          <div class="auth-header-center">
+            <span class="logo-icon">📍</span>
+            <h2>深圳地图足迹</h2>
+            <p>记录你在深圳的每一个精彩瞬间</p>
+          </div>
+          
+          <!-- 登录表单 -->
+          <div v-if="authMode === 'login'" class="auth-form">
+            <h3>欢迎回来</h3>
+            <form @submit.prevent="handleLogin">
+              <div class="form-group">
+                <label>用户名</label>
+                <input v-model="loginForm.username" type="text" placeholder="请输入用户名" required />
+              </div>
+              <div class="form-group">
+                <label>密码</label>
+                <input v-model="loginForm.password" type="password" placeholder="请输入密码" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">登录</button>
+            </form>
+            <p class="auth-switch">
+              还没有账号？<a @click="authMode = 'register'" href="#">立即注册</a>
+            </p>
+          </div>
+          
+          <!-- 注册表单 -->
+          <div v-else class="auth-form">
+            <h3>创建账号</h3>
+            <form @submit.prevent="handleRegister">
+              <div class="form-group">
+                <label>用户名</label>
+                <input v-model="registerForm.username" type="text" placeholder="请输入用户名" required />
+              </div>
+              <div class="form-group">
+                <label>昵称</label>
+                <input v-model="registerForm.nickname" type="text" placeholder="请输入昵称" required />
+              </div>
+              <div class="form-group">
+                <label>密码</label>
+                <input v-model="registerForm.password" type="password" placeholder="请输入密码" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">注册</button>
+            </form>
+            <p class="auth-switch">
+              已有账号？<a @click="authMode = 'login'" href="#">立即登录</a>
+            </p>
+          </div>
+          
+          <p v-if="authError" class="auth-error">{{ authError }}</p>
+        </div>
+      </div>
 
       <!-- 添加足迹弹窗 -->
       <div v-if="showAddModal" class="modal-overlay" @click.self="closeAddModal">
@@ -418,6 +416,7 @@ const currentUser = ref(null)
 const authMode = ref('login')
 const authError = ref('')
 const showUserMenu = ref(false)
+const showAuthPanel = ref(false)
 const showProfileModal = ref(false)
 const showUserProfileModal = ref(false)
 const userProfile = ref({})
@@ -471,6 +470,7 @@ const handleLogin = async () => {
       localStorage.setItem('user', JSON.stringify(res.data.user))
       currentUser.value = res.data.user
       authError.value = ''
+      showAuthPanel.value = false  // 关闭登录面板
       loadMyFootprints()
     } else {
       authError.value = res.data.message || '登录失败'
@@ -557,7 +557,8 @@ const mapSources = {
     url: '/tiles/gaode/{z}/{x}/{y}.png',
     subdomains: [],
     attribution: '离线地图',
-    isLocal: true
+    isLocal: true,
+    maxZoom: 15
   },
   satellite: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -608,9 +609,16 @@ const changeMapStyle = () => {
   const source = mapSources[mapStyle.value]
   tileLayer.value = L.tileLayer(source.url, {
     attribution: source.attribution,
-    maxZoom: 18,
-    subdomains: source.subdomains
+    maxZoom: source.maxZoom || 18,
+    minZoom: source.minZoom || 1,
+    subdomains: source.subdomains,
+    errorTileUrl: ''  // 加载失败时显示空白而不是错误图标
   }).addTo(map.value)
+  
+  // 监听瓦片加载错误
+  tileLayer.value.on('tileerror', (e) => {
+    console.warn('瓦片加载失败:', e.coords)
+  })
 }
 
 // 地图工具
@@ -659,6 +667,8 @@ const loadMyFootprints = async () => {
 
 // 添加标记到地图
 const addMarkersToMap = () => {
+  if (!map.value) return
+  
   markers.value.forEach(m => map.value.removeLayer(m))
   markers.value = []
   
@@ -675,36 +685,113 @@ const addMarkersToMap = () => {
           opacity: 0.8,
           dashArray: '10, 5'
         }).addTo(map.value)
+
+        // 为路径线添加 popup
+        const isOwner = footprint.userId === currentUser?.value?.id
+        const popup = L.popup({
+          closeButton: true,
+          autoClose: false
+        }).setContent(`
+          <div class="custom-popup">
+            <div class="popup-user" data-user-id="${footprint.userId}" style="cursor: ${!isOwner ? 'pointer' : 'default'}">
+              <img src="${footprint.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'}" class="popup-avatar" />
+              <span class="popup-username">${footprint.nickname || footprint.username}</span>
+            </div>
+            <h3>${footprint.name}</h3>
+            <p class="popup-comment">🛤️ 包含 ${points.length} 个路径点</p>
+            ${footprint.comment ? `<p class="popup-comment">${footprint.comment}</p>` : ''}
+            <div class="popup-date">${formatDate(footprint.date)}</div>
+          </div>
+        `)
+
+        line.bindPopup(popup)
+
+        // 添加头像点击事件
+        if (!isOwner) {
+          popup.on('open', () => {
+            const popupEl = popup.getElement()
+            if (popupEl) {
+              const userEl = popupEl.querySelector('.popup-user')
+              if (userEl) {
+                userEl.addEventListener('click', (e) => {
+                  e.stopPropagation()
+                  goToUserProfile(footprint.userId)
+                })
+              }
+            }
+          })
+        }
+
         markers.value.push(line)
         
         points.forEach((point, index) => {
           const marker = L.marker([point.lat, point.lng], {
             icon: L.divIcon({
-              className: 'path-marker',
-              html: `<div class="path-marker-inner ${footprint.userId === currentUser?.value?.id ? 'mine' : 'other'}" style="${footprint.userId === currentUser?.value?.id ? 'background: linear-gradient(135deg, #10b981, #059669)' : 'background: linear-gradient(135deg, #667eea, #764ba2)'}">${index + 1}</div>`,
+              className: 'custom-path-marker',
+              html: `<div style="position:relative;width:28px;height:28px;color:white;border-radius:50%;border:3px solid white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,0.3);${footprint.userId === currentUser?.value?.id ? 'background:linear-gradient(135deg,#10b981,#059669)' : 'background:linear-gradient(135deg,#667eea,#764ba2)'}">${index + 1}</div>`,
               iconSize: [28, 28],
               iconAnchor: [14, 14]
             })
           }).addTo(map.value)
+
+          // 为路径点添加 popup
+          const isOwner = footprint.userId === currentUser?.value?.id
+          const popup = L.popup({
+            closeButton: true,
+            autoClose: false
+          }).setContent(`
+            <div class="custom-popup">
+              <div class="popup-user" data-user-id="${footprint.userId}" style="cursor: ${!isOwner ? 'pointer' : 'default'}">
+                <img src="${footprint.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'}" class="popup-avatar" />
+                <span class="popup-username">${footprint.nickname || footprint.username}</span>
+              </div>
+              <h3>${footprint.name}</h3>
+              <p class="popup-comment">🛤️ 路径点 ${index + 1} / ${points.length}</p>
+              ${footprint.comment ? `<p class="popup-comment">${footprint.comment}</p>` : ''}
+              <div class="popup-date">${formatDate(footprint.date)}</div>
+            </div>
+          `)
+
+          marker.bindPopup(popup)
+
+          // 添加头像点击事件
+          if (!isOwner) {
+            popup.on('open', () => {
+              const popupEl = popup.getElement()
+              if (popupEl) {
+                const userEl = popupEl.querySelector('.popup-user')
+                if (userEl) {
+                  userEl.addEventListener('click', (e) => {
+                    e.stopPropagation()
+                    goToUserProfile(footprint.userId)
+                  })
+                }
+              }
+            })
+          }
+
           markers.value.push(marker)
         })
       }
     } else {
       const markerIcon = L.divIcon({
-        className: 'footprint-marker',
-        html: `<div class="marker-pin ${footprint.userId === currentUser?.value?.id ? 'mine' : 'other'}" style="${footprint.userId === currentUser?.value?.id ? 'background: linear-gradient(135deg, #10b981, #059669)' : 'background: linear-gradient(135deg, #667eea, #764ba2)'}">
-          <span>📍</span>
+        className: 'custom-footprint-marker',
+        html: `<div style="position:relative;width:40px;height:40px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.3);${footprint.userId === currentUser?.value?.id ? 'background:linear-gradient(135deg,#10b981,#059669)' : 'background:linear-gradient(135deg,#667eea,#764ba2)'}">
+          <span style="transform:rotate(45deg);font-size:18px;">📍</span>
         </div>`,
         iconSize: [40, 40],
         iconAnchor: [20, 40]
       })
-      
+
       const marker = L.marker([footprint.lat, footprint.lng], { icon: markerIcon }).addTo(map.value)
-      
+
       const isOwner = footprint.userId === currentUser?.value?.id
-      const popupContent = `
+      const popup = L.popup({
+        closeButton: true,
+        autoClose: false
+      }).setContent(`
         <div class="custom-popup">
-          <div class="popup-user" ${!isOwner ? 'style="cursor:pointer"' : ''} ${!isOwner ? `onclick="window.openUserProfile(${footprint.userId})"` : ''}>
+          <div class="popup-user" data-user-id="${footprint.userId}" style="cursor: ${!isOwner ? 'pointer' : 'default'}">
             <img src="${footprint.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'}" class="popup-avatar" />
             <span class="popup-username">${footprint.nickname || footprint.username}</span>
           </div>
@@ -713,8 +800,26 @@ const addMarkersToMap = () => {
           ${footprint.comment ? `<p class="popup-comment">${footprint.comment}</p>` : ''}
           <div class="popup-date">${formatDate(footprint.date)}</div>
         </div>
-      `
-      marker.bindPopup(popupContent)
+      `)
+
+      marker.bindPopup(popup)
+
+      // 添加头像点击事件
+      if (!isOwner) {
+        popup.on('open', () => {
+          const popupEl = popup.getElement()
+          if (popupEl) {
+            const userEl = popupEl.querySelector('.popup-user')
+            if (userEl) {
+              userEl.addEventListener('click', (e) => {
+                e.stopPropagation()
+                goToUserProfile(footprint.userId)
+              })
+            }
+          }
+        })
+      }
+
       markers.value.push(marker)
     }
   })
@@ -836,7 +941,7 @@ const togglePathMode = () => {
 
 const addPathPoint = (latlng) => {
   pathPoints.value.push({ lat: latlng.lat, lng: latlng.lng })
-  
+
   const marker = L.marker(latlng, {
     icon: L.divIcon({
       className: 'path-marker',
@@ -845,8 +950,45 @@ const addPathPoint = (latlng) => {
       iconAnchor: [14, 14]
     })
   }).addTo(map.value)
+
+  // 为临时路径点添加 popup
+  if (currentUser.value) {
+    const popup = L.popup({
+      closeButton: true,
+      autoClose: false
+    }).setContent(`
+      <div class="custom-popup">
+        <div class="popup-user" style="cursor: pointer">
+          <img src="${currentUser.value.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'}" class="popup-avatar" />
+          <span class="popup-username">${currentUser.value.nickname || currentUser.value.username}</span>
+        </div>
+        <h3>路径点 ${pathPoints.value.length}</h3>
+        <p class="popup-comment">📍 坐标：${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}</p>
+        <p class="popup-comment">🛤️ 规划中的路径点</p>
+      </div>
+    `)
+
+    marker.bindPopup(popup)
+
+    // 添加头像点击事件
+    popup.on('open', () => {
+      const popupEl = popup.getElement()
+      if (popupEl) {
+        const userEl = popupEl.querySelector('.popup-user')
+        if (userEl) {
+          userEl.addEventListener('click', (e) => {
+            e.stopPropagation()
+            // 显示个人资料弹窗
+            profileForm.value = { ...currentUser.value }
+            showProfileModal.value = true
+          })
+        }
+      }
+    })
+  }
+
   pathMarkers.value.push(marker)
-  
+
   if (pathPoints.value.length >= 2) {
     if (pathLine.value) map.value.removeLayer(pathLine.value)
     const latlngs = pathPoints.value.map(p => [p.lat, p.lng])
@@ -900,7 +1042,7 @@ const exitPathMode = () => {
 // 查看他人主页
 const goToUserProfile = async (userId) => {
   try {
-    const res = await api.get(`/users/${userId}`)
+    const res = await api.get(`/users/id/${userId}`)
     userProfile.value = res.data
     
     const footprintsRes = await api.get(`/footprints/user/${userId}`)
@@ -933,7 +1075,9 @@ const showToast = (message, type = 'success') => {
 
 // 监听视图模式变化
 watch(viewMode, () => {
-  addMarkersToMap()
+  if (map.value) {
+    addMarkersToMap()
+  }
 })
 
 // 暴露给全局，供 popup 调用
@@ -1056,6 +1200,70 @@ body {
   align-items: center;
   position: relative;
   z-index: 10;
+}
+
+.auth-modal {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  border-radius: 24px;
+  padding: 40px;
+  width: 90%;
+  max-width: 420px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  position: relative;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-size: 28px;
+  color: #999;
+  background: none;
+  border: none;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  line-height: 1;
+}
+
+.auth-close:hover {
+  color: #333;
+}
+
+.auth-header-center {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.auth-header-center .logo-icon {
+  font-size: 48px;
+  display: block;
+  margin-bottom: 12px;
+  animation: bounce 2s infinite;
+}
+
+.auth-header-center h2 {
+  font-size: 24px;
+  color: #1f2937;
+  margin-bottom: 8px;
+}
+
+.auth-header-center p {
+  color: #6b7280;
+  font-size: 14px;
 }
 
 .auth-card {
@@ -1286,6 +1494,66 @@ body {
 
 .header-right {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.path-mode-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, var(--success), #059669);
+  padding: 6px 12px;
+  border-radius: 20px;
+  color: white;
+}
+
+.path-info {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.map-style-selector {
+  display: flex;
+  align-items: center;
+}
+
+.style-select-inline {
+  padding: 8px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+  background: white;
+  color: var(--text);
+  transition: all 0.2s;
+}
+
+.style-select-inline:hover {
+  border-color: var(--primary);
+}
+
+.style-select-inline:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+}
+
+/* 路径规划提示 */
+.path-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.95);
+  padding: 12px 24px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 100;
 }
 
 .user-menu {
@@ -1423,15 +1691,6 @@ body {
   height: 1px;
   background: #e5e7eb;
   margin: 4px 0;
-}
-
-.style-select {
-  padding: 8px;
-  border: 1px solid #e5e7eb;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  cursor: pointer;
-  outline: none;
 }
 
 /* 路径工具栏 */
@@ -1910,7 +2169,12 @@ body {
 }
 
 /* 地图标记 */
+.path-marker, .footprint-marker {
+  position: relative;
+}
+
 .path-marker-inner {
+  position: relative;
   width: 28px;
   height: 28px;
   color: white;
@@ -1933,6 +2197,7 @@ body {
 }
 
 .marker-pin {
+  position: relative;
   width: 40px;
   height: 40px;
   border-radius: 50% 50% 50% 0;
