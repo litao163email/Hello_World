@@ -112,112 +112,95 @@
           <div v-if="isPathMode && viewMode === 'mine'" class="path-hint">
             <span>👆 点击地图添加路径点（至少2个）</span>
           </div>
-          
-          <!-- 筛选工具栏 -->
-          <div class="filter-toolbar">
-            <div class="filter-header" @click="showFilters = !showFilters">
-              <span class="filter-title">
-                <i class="fas fa-filter"></i> 筛选
-                <span v-if="activeFilterCount > 0" class="filter-badge">{{ activeFilterCount }}</span>
-              </span>
-              <i :class="['fas', showFilters ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
-            </div>
-            
-            <div v-if="showFilters" class="filter-content">
-              <!-- 评分筛选 -->
-              <div class="filter-group">
-                <label>最低评分</label>
-                <div class="star-filter">
-                  <span 
-                    v-for="i in 5" 
-                    :key="i" 
-                    class="star-btn" 
-                    :class="{ active: i <= filters.minRating, readonly: i > filters.minRating }"
-                    @click="setMinRating(i)"
-                  >★</span>
-                  <button v-if="filters.minRating > 0" @click="filters.minRating = 0" class="clear-filter">清除</button>
-                </div>
-              </div>
-              
-              <!-- 时间筛选 -->
-              <div class="filter-group">
-                <label>时间范围</label>
-                <select v-model="filters.timeRange" @change="applyFilters" class="filter-select">
-                  <option value="all">全部时间</option>
-                  <option value="week">最近一周</option>
-                  <option value="month">最近一个月</option>
-                  <option value="quarter">最近三个月</option>
-                  <option value="year">最近一年</option>
-                </select>
-              </div>
-              
-              <!-- 距离筛选 -->
-              <div class="filter-group">
-                <label>
-                  <i class="fas fa-location-arrow"></i> 距离筛选
-                  <span v-if="filters.centerLat" class="center-hint">已选中心点</span>
-                </label>
-                <div class="distance-filter">
-                  <button 
-                    @click="toggleDistanceFilter" 
-                    :class="['distance-btn', { active: filters.distance > 0 }]"
-                  >
-                    <i class="fas fa-crosshairs"></i> {{ filters.distance > 0 ? `${filters.distance}km` : '选择中心点' }}
-                  </button>
-                  <div v-if="filters.distance > 0" class="distance-slider">
-                    <input 
-                      type="range" 
-                      v-model.number="filters.distance" 
-                      min="1" 
-                      max="50" 
-                      @change="applyFilters"
-                    />
-                    <span>{{ filters.distance }}km</span>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- 用户筛选 -->
-              <div class="filter-group" v-if="uniqueUsers.length > 0">
-                <label>用户筛选</label>
-                <div class="user-filter">
-                  <div class="user-avatars">
-                    <img 
-                      v-for="user in uniqueUsers.slice(0, 8)" 
-                      :key="user.id"
-                      :src="user.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'"
-                      :class="['user-avatar-filter', { active: filters.userId === user.id }]"
-                      :title="user.nickname || user.username"
-                      @click="toggleUserFilter(user.id)"
-                    />
-                    <button 
-                      v-if="filters.userId" 
-                      @click="filters.userId = null; applyFilters()"
-                      class="clear-filter"
-                    >清除</button>
-                  </div>
-                  <span v-if="filters.userId" class="selected-user">
-                    查看 {{ getUserName(filters.userId) }} 的足迹
-                  </span>
-                </div>
-              </div>
-              
-              <div class="filter-actions">
-                <button @click="clearAllFilters" class="btn btn-secondary btn-sm">
-                  <i class="fas fa-times"></i> 清除全部
-                </button>
-              </div>
-            </div>
-          </div>
-          
 
         </div>
 
         <aside class="sidebar">
           <div class="sidebar-header">
             <h2>{{ viewMode === 'all' ? '🌍 大家的足迹' : '📌 我的足迹' }}</h2>
-            <div class="stats-mini">
-              <span>{{ viewMode === 'all' ? totalFootprints : myFootprints.length }} 个足迹</span>
+            <button 
+              @click="showFilters = !showFilters" 
+              :class="['filter-toggle-btn', { active: showFilters }]"
+            >
+              <i class="fas fa-filter"></i> 筛选
+              <span v-if="activeFilterCount > 0" class="filter-badge">{{ activeFilterCount }}</span>
+            </button>
+          </div>
+          
+          <!-- 筛选面板 -->
+          <div v-if="showFilters" class="filter-panel">
+            <!-- 评分筛选 -->
+            <div class="filter-row">
+              <label>最低评分</label>
+              <div class="star-filter">
+                <span 
+                  v-for="i in 5" 
+                  :key="i" 
+                  class="star-btn" 
+                  :class="{ active: i <= filters.minRating }"
+                  @click="setMinRating(i)"
+                >★</span>
+              </div>
+            </div>
+            
+            <!-- 时间筛选 -->
+            <div class="filter-row">
+              <label>时间</label>
+              <select v-model="filters.timeRange" @change="applyFilters" class="filter-select">
+                <option value="all">全部</option>
+                <option value="week">一周内</option>
+                <option value="month">一月内</option>
+                <option value="quarter">三月内</option>
+                <option value="year">一年内</option>
+              </select>
+            </div>
+            
+            <!-- 距离筛选 -->
+            <div class="filter-row">
+              <label>
+                <i class="fas fa-location-arrow"></i> 范围
+              </label>
+              <div class="distance-filter">
+                <button 
+                  @click="toggleDistanceFilter" 
+                  :class="['distance-btn', { active: filters.distance > 0 }]"
+                >
+                  {{ filters.distance > 0 ? `${filters.distance}km` : '选择中心' }}
+                </button>
+                <div v-if="filters.distance > 0" class="distance-slider">
+                  <input 
+                    type="range" 
+                    v-model.number="filters.distance" 
+                    min="1" 
+                    max="50" 
+                    @change="applyFilters"
+                  />
+                </div>
+              </div>
+            </div>
+            
+            <!-- 用户筛选 -->
+            <div class="filter-row" v-if="uniqueUsers.length > 0">
+              <label>用户</label>
+              <div class="user-filter-scroll">
+                <img 
+                  v-for="user in uniqueUsers.slice(0, 10)" 
+                  :key="user.id"
+                  :src="user.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'"
+                  :class="['user-avatar-mini', { active: filters.userId === user.id }]"
+                  :title="user.nickname || user.username"
+                  @click="toggleUserFilter(user.id)"
+                />
+              </div>
+            </div>
+            
+            <div class="filter-footer">
+              <span class="filter-result-count">
+                显示 {{ displayFootprints.length }} / {{ viewMode === 'all' ? totalFootprints : myFootprints.length }} 条
+              </span>
+              <button v-if="activeFilterCount > 0" @click="clearAllFilters" class="clear-btn">
+                清除筛选
+              </button>
             </div>
           </div>
           
@@ -427,6 +410,36 @@
               <label>个人简介</label>
               <textarea v-model="profileForm.bio" placeholder="介绍一下自己..."></textarea>
             </div>
+            <div class="form-group">
+              <label>📧 沟通设置</label>
+              <div class="toggle-group">
+                <label class="toggle-label">
+                  <input type="checkbox" v-model="profileForm.acceptMessages" />
+                  <span>接受其他用户的沟通请求</span>
+                </label>
+                <label class="toggle-label sub-toggle">
+                  <input type="checkbox" v-model="profileForm.minFootprintsRequired" :disabled="!profileForm.acceptMessages" />
+                  <span>仅接受有 3 条以上足迹的用户</span>
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>🚗 我的载具</label>
+              <div class="vehicles-section">
+                <div v-if="myVehicles.length === 0" class="empty-vehicles">
+                  <span>还没有添加载具</span>
+                </div>
+                <div v-else class="vehicles-list">
+                  <div v-for="(vehicle, index) in myVehicles" :key="index" class="vehicle-item">
+                    <span class="vehicle-name">{{ vehicle.name }} {{ vehicle.isJoke ? '😄' : '' }}</span>
+                    <button @click="removeVehicle(index)" class="btn btn-sm btn-danger">删除</button>
+                  </div>
+                </div>
+                <button @click="showAddVehicleModal = true" class="btn btn-secondary btn-sm">
+                  <i class="fas fa-plus"></i> 添加载具
+                </button>
+              </div>
+            </div>
             <div class="form-actions">
               <button @click="saveProfile" class="btn btn-primary">💾 保存修改</button>
             </div>
@@ -453,6 +466,19 @@
                 </div>
               </div>
             </div>
+            <div class="user-profile-actions">
+              <button
+                @click="openMessageModal(userProfile)"
+                :class="['btn', userProfile.acceptMessages ? 'btn-primary' : 'btn-disabled']"
+                :disabled="userProfile.acceptMessages === false"
+              >
+                <i class="fas fa-envelope"></i>
+                {{ userProfile.acceptMessages ? '发送消息' : '暂不接受消息' }}
+              </button>
+              <p v-if="userProfile.minFootprintsRequired" class="message-hint">
+                💡 该用户要求发送者有3条以上足迹
+              </p>
+            </div>
             <div class="user-profile-footprints">
               <h4>他的足迹</h4>
               <div class="footprints-list-modal">
@@ -474,6 +500,71 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- 添加载具弹窗 -->
+      <div v-if="showAddVehicleModal" class="modal-overlay" @click.self="showAddVehicleModal = false">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2>🚗 添加载具</h2>
+            <button @click="showAddVehicleModal = false" class="close-btn">&times;</button>
+          </div>
+          <form @submit.prevent="addVehicle" class="modal-form">
+            <div class="form-group">
+              <label>载具名称 *</label>
+              <input v-model="vehicleForm.name" type="text" placeholder="例如：小汽车、自行车、飞机..." required />
+              <p class="form-hint">💡 提示：可以输入任意有趣的名称，不要包含真实身份信息</p>
+            </div>
+            <div class="form-group">
+              <label>标签</label>
+              <div class="tag-options">
+                <label class="tag-option">
+                  <input type="radio" v-model="vehicleForm.tag" value="none" />
+                  <span>无</span>
+                </label>
+                <label class="tag-option">
+                  <input type="radio" v-model="vehicleForm.tag" value="joke" />
+                  <span>😄 开玩笑 / Just kidding</span>
+                </label>
+                <label class="tag-option">
+                  <input type="radio" v-model="vehicleForm.tag" value="cry" />
+                  <span>😢 哭笑脸</span>
+                </label>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" @click="showAddVehicleModal = false" class="btn btn-secondary">取消</button>
+              <button type="submit" class="btn btn-primary">🚀 添加载具</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 发送消息弹窗 -->
+      <div v-if="showMessageModal" class="modal-overlay" @click.self="closeMessageModal">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2>📧 发送消息</h2>
+            <button @click="closeMessageModal" class="close-btn">&times;</button>
+          </div>
+          <form @submit.prevent="sendMessage" class="modal-form">
+            <div class="form-group">
+              <label>收件人</label>
+              <div class="message-recipient">
+                <img :src="messageTarget.avatar" class="message-recipient-avatar" />
+                <span>{{ messageTarget.nickname }}</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>消息内容 *</label>
+              <textarea v-model="messageForm.content" placeholder="输入你想说的话..." rows="5" required></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="button" @click="closeMessageModal" class="btn btn-secondary">取消</button>
+              <button type="submit" class="btn btn-primary">📤 发送</button>
+            </div>
+          </form>
         </div>
       </div>
 
@@ -521,7 +612,24 @@ const userFootprints = ref([])
 
 const loginForm = ref({ username: '', password: '' })
 const registerForm = ref({ username: '', nickname: '', password: '' })
-const profileForm = ref({ username: '', nickname: '', avatar: '', bio: '' })
+const profileForm = ref({
+  username: '',
+  nickname: '',
+  avatar: '',
+  bio: '',
+  acceptMessages: true,
+  minFootprintsRequired: false
+})
+
+// 载具相关
+const myVehicles = ref([])
+const showAddVehicleModal = ref(false)
+const vehicleForm = ref({ name: '', tag: 'none' })
+
+// 消息相关
+const showMessageModal = ref(false)
+const messageTarget = ref({})
+const messageForm = ref({ content: '' })
 
 // 弹窗控制
 const showAddModal = ref(false)
@@ -708,31 +816,14 @@ const checkAuth = () => {
   const token = localStorage.getItem('token')
   const user = localStorage.getItem('user')
   if (token && user) {
-    currentUser.value = JSON.parse(user)
-    profileForm.value = { ...JSON.parse(user) }
-  }
-}
-
-// 保存个人资料
-const saveProfile = async () => {
-  try {
-    const token = localStorage.getItem('token')
-    await api.put('/profile', {
-      nickname: profileForm.value.nickname,
-      bio: profileForm.value.bio,
-      avatar: profileForm.value.avatar
-    }, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    
-    // 更新本地存储
-    currentUser.value = { ...currentUser.value, ...profileForm.value }
-    localStorage.setItem('user', JSON.stringify(currentUser.value))
-    
-    showToast('保存成功！', 'success')
-    showProfileModal.value = false
-  } catch (e) {
-    showToast('保存失败', 'error')
+    const userData = JSON.parse(user)
+    currentUser.value = userData
+    profileForm.value = {
+      ...userData,
+      acceptMessages: userData.acceptMessages ?? true,
+      minFootprintsRequired: userData.minFootprintsRequired ?? false
+    }
+    myVehicles.value = userData.vehicles || []
   }
 }
 
@@ -1312,6 +1403,108 @@ const showToast = (message, type = 'success') => {
   setTimeout(() => {
     toast.value.show = false
   }, 3000)
+}
+
+// 载具管理功能
+const addVehicle = () => {
+  if (!vehicleForm.value.name.trim()) {
+    showToast('请输入载具名称', 'error')
+    return
+  }
+  myVehicles.value.push({
+    name: vehicleForm.value.name,
+    tag: vehicleForm.value.tag,
+    isJoke: vehicleForm.value.tag !== 'none',
+    createdAt: new Date().toISOString()
+  })
+  showToast('载具添加成功！')
+  vehicleForm.value = { name: '', tag: 'none' }
+  showAddVehicleModal.value = false
+  saveProfile()
+}
+
+const removeVehicle = (index) => {
+  if (confirm('确定要删除这个载具吗？')) {
+    myVehicles.value.splice(index, 1)
+    showToast('载具已删除')
+    saveProfile()
+  }
+}
+
+// 消息功能
+const openMessageModal = (user) => {
+  // 检查目标用户是否接受消息
+  if (user.acceptMessages === false) {
+    showToast('该用户暂不接受消息', 'warning')
+    return
+  }
+
+  // 检查是否需要最少3条足迹
+  if (user.minFootprintsRequired) {
+    const myCount = myFootprints.value.length
+    if (myCount < 3) {
+      showToast(`对方要求发送者有3条以上足迹，你目前有${myCount}条，继续完善吧！`, 'warning')
+      return
+    }
+  }
+
+  messageTarget.value = user
+  showMessageModal.value = true
+}
+
+const sendMessage = async () => {
+  if (!messageForm.value.content.trim()) {
+    showToast('请输入消息内容', 'error')
+    return
+  }
+
+  try {
+    const token = localStorage.getItem('token')
+    await api.post('/messages', {
+      toUserId: messageTarget.value.id,
+      content: messageForm.value.content
+    }, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    showToast('消息发送成功！')
+    closeMessageModal()
+  } catch (e) {
+    showToast('消息发送失败', 'error')
+  }
+}
+
+const closeMessageModal = () => {
+  showMessageModal.value = false
+  messageForm.value = { content: '' }
+  messageTarget.value = {}
+}
+
+// 修改个人资料保存方法，包含新字段
+const saveProfile = async () => {
+  try {
+    const token = localStorage.getItem('token')
+    const data = {
+      nickname: profileForm.value.nickname,
+      bio: profileForm.value.bio,
+      avatar: profileForm.value.avatar,
+      acceptMessages: profileForm.value.acceptMessages,
+      minFootprintsRequired: profileForm.value.minFootprintsRequired,
+      vehicles: myVehicles.value
+    }
+
+    await api.put('/profile', data, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+
+    // 更新本地存储
+    currentUser.value = { ...currentUser.value, ...data }
+    localStorage.setItem('user', JSON.stringify(currentUser.value))
+
+    showToast('保存成功！', 'success')
+    showProfileModal.value = false
+  } catch (e) {
+    showToast('保存失败', 'error')
+  }
 }
 
 // 监听视图模式变化
@@ -1934,32 +2127,201 @@ body {
   margin: 4px 0;
 }
 
-/* 筛选工具栏 */
-.filter-toolbar {
-  position: absolute;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: white;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  z-index: 100;
-  min-width: 320px;
-  max-width: 90%;
+/* 筛选按钮 */
+.filter-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: #f3f4f6;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  transition: all 0.2s;
 }
 
-.filter-header {
+.filter-toggle-btn:hover {
+  background: #e5e7eb;
+}
+
+.filter-toggle-btn.active {
+  background: var(--primary);
+  color: white;
+}
+
+.filter-badge {
+  background: var(--danger);
+  color: white;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: normal;
+}
+
+.filter-toggle-btn.active .filter-badge {
+  background: white;
+  color: var(--primary);
+}
+
+/* 筛选面板 */
+.filter-panel {
+  background: #f8fafc;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 12px 16px;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.filter-row:last-of-type {
+  margin-bottom: 0;
+}
+
+.filter-row label {
+  font-size: 12px;
+  color: var(--text-light);
+  min-width: 50px;
+}
+
+.star-filter {
+  display: flex;
+  gap: 2px;
+}
+
+.star-filter .star-btn {
+  font-size: 16px;
+  color: #e5e7eb;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.star-filter .star-btn.active {
+  color: #fbbf24;
+}
+
+.filter-select {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.filter-select:focus {
+  border-color: var(--primary);
+}
+
+.distance-filter {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.distance-btn {
+  padding: 6px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: white;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.distance-btn:hover {
+  border-color: var(--primary);
+}
+
+.distance-btn.active {
+  border-color: var(--success);
+  background: #ecfdf5;
+  color: var(--success);
+}
+
+.distance-slider {
+  flex: 1;
+  min-width: 80px;
+}
+
+.distance-slider input[type="range"] {
+  width: 100%;
+  height: 4px;
+  -webkit-appearance: none;
+  background: #e5e7eb;
+  border-radius: 2px;
+  outline: none;
+}
+
+.distance-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  background: var(--success);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.user-filter-scroll {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.user-avatar-mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.user-avatar-mini:hover {
+  transform: scale(1.1);
+}
+
+.user-avatar-mini.active {
+  border-color: var(--primary);
+}
+
+.filter-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  cursor: pointer;
-  border-bottom: 1px solid #f3f4f6;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
 }
 
-.filter-title {
-  font-weight: 600;
-  color: var(--text);
+.filter-result-count {
+  font-size: 12px;
+  color: var(--text-light);
+}
+
+.clear-btn {
+  font-size: 12px;
+  color: var(--primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.clear-btn:hover {
+  text-decoration: underline;
+}
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1997,159 +2359,6 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.center-hint {
-  font-size: 11px;
-  color: var(--success);
-  font-weight: normal;
-}
-
-.star-filter {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.star-filter .star-btn {
-  font-size: 20px;
-  color: #e5e7eb;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.star-filter .star-btn.active {
-  color: #fbbf24;
-}
-
-.star-filter .star-btn.readonly:hover {
-  color: #fbbfbf;
-}
-
-.star-filter .clear-filter {
-  margin-left: 8px;
-  font-size: 12px;
-  color: var(--text-light);
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.star-filter .clear-filter:hover {
-  color: var(--danger);
-}
-
-.filter-select {
-  width: 100%;
-  padding: 10px 12px;
-  border: 2px solid #e5e7eb;
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  cursor: pointer;
-  outline: none;
-  transition: all 0.2s;
-}
-
-.filter-select:focus {
-  border-color: var(--primary);
-}
-
-.distance-filter {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.distance-btn {
-  padding: 10px 16px;
-  border: 2px solid #e5e7eb;
-  border-radius: var(--radius-sm);
-  background: white;
-  cursor: pointer;
-  font-size: 14px;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.distance-btn:hover {
-  border-color: var(--primary);
-}
-
-.distance-btn.active {
-  border-color: var(--success);
-  background: #ecfdf5;
-  color: var(--success);
-}
-
-.distance-slider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.distance-slider input[type="range"] {
-  flex: 1;
-  height: 4px;
-  -webkit-appearance: none;
-  background: #e5e7eb;
-  border-radius: 2px;
-  outline: none;
-}
-
-.distance-slider input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  background: var(--success);
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.distance-slider span {
-  font-size: 13px;
-  color: var(--text-light);
-  min-width: 40px;
-}
-
-.user-filter .user-avatars {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.user-avatar-filter {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  cursor: pointer;
-  border: 3px solid transparent;
-  transition: all 0.2s;
-  object-fit: cover;
-}
-
-.user-avatar-filter:hover {
-  transform: scale(1.1);
-}
-
-.user-avatar-filter.active {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.3);
-}
-
-.selected-user {
-  display: block;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--primary);
-}
-
-.filter-actions {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid #f3f4f6;
 }
 
 /* 路径工具栏 */
@@ -2508,6 +2717,143 @@ body {
 .avatar-input {
   width: 100%;
   text-align: center;
+}
+
+/* 沟通设置样式 */
+.toggle-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+}
+
+.toggle-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.sub-toggle {
+  margin-left: 28px;
+  font-size: 13px;
+  color: var(--text-light);
+}
+
+/* 载具样式 */
+.vehicles-section {
+  margin-top: 8px;
+}
+
+.empty-vehicles {
+  color: var(--text-light);
+  font-size: 13px;
+  padding: 12px 0;
+}
+
+.vehicles-list {
+  margin-bottom: 12px;
+}
+
+.vehicle-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.vehicle-name {
+  font-size: 14px;
+}
+
+/* 消息弹窗样式 */
+.message-recipient {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.message-recipient-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* 他人主页弹窗 */
+.user-profile-actions {
+  padding: 16px 24px;
+  border-top: 1px solid #e5e7eb;
+  text-align: center;
+}
+
+.message-hint {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-light);
+}
+
+.btn-disabled {
+  background: #e5e7eb;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.btn-disabled:hover {
+  background: #e5e7eb;
+  transform: none;
+  box-shadow: none;
+}
+
+/* 标签选项样式 */
+.tag-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tag-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+  padding: 8px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.tag-option:hover {
+  background: #f3f4f6;
+}
+
+.tag-option input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.form-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-light);
 }
 
 /* 他人主页弹窗 */
