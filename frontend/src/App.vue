@@ -1226,8 +1226,8 @@ const addPathPoint = (latlng) => {
 
   const marker = L.marker(latlng, {
     icon: L.divIcon({
-      className: 'path-marker',
-      html: `<div class="path-marker-inner mine">${pathPoints.value.length}</div>`,
+      className: 'custom-path-marker',
+      html: `<div style="position:relative;width:28px;height:28px;color:white;border-radius:50%;border:3px solid white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,0.3);background:linear-gradient(135deg,#10b981,#059669);">${pathPoints.value.length}</div>`,
       iconSize: [28, 28],
       iconAnchor: [14, 14]
     })
@@ -2323,16 +2323,7 @@ body {
   text-decoration: underline;
 }
 
-/* 地图标记 */
-.path-marker, .footprint-marker {
-  background: var(--primary);
-  color: white;
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-weight: normal;
-}
-
+/* 筛选内容区 */
 .filter-content {
   padding: 16px;
   max-height: 400px;
